@@ -1,7 +1,7 @@
 import '@shopify/ui-extensions/preact';
 import {render} from "preact";
 import { useEffect, useState, useRef, useMemo } from "preact/hooks";
-import {useAttributes, useBuyerJourneyIntercept, useStorage} from '@shopify/ui-extensions/checkout/preact';
+import {useAttributes, useBuyerJourneyIntercept, useStorage, useSettings} from '@shopify/ui-extensions/checkout/preact';
 
 
 // 1. Export the extension
@@ -13,6 +13,7 @@ function Extension() {
   const modalRef = useRef(null);
   const storage = useStorage();
   const attributes = useAttributes();
+  const settings = useSettings();
 
   const bank_url = "https://pwt.ashcorp-api.com";
   const PROVIDUS_PWT = 'Providus (Pay With Transfer)';
@@ -24,6 +25,8 @@ function Extension() {
     first_name: '',
     last_name: '',
     accountNumber: '',
+    accountName: '',
+    bankName: '',
     reference: '',
     shippingAmount: 0,
     date: null,
@@ -35,6 +38,8 @@ function Extension() {
   const [VAavailable, setVAavailable] = useState(false);
   const [loading, setLoading] = useState(false);
   const [canBlock, setCanBlock] = useState(true);
+  const bank = settings.payment_type || "gt";
+  const store = shopify.shop?.name;
 
   const timeRef = useRef(0);
   const [showError, setShowError] = useState(false);
@@ -45,6 +50,7 @@ function Extension() {
   const [chosenShippingAmount, setChosenShippingAmount] = useState(0);
 
   useEffect(() => {
+    console.log('THE BANK NAME - ', bank, shopify?.shop, shopify?.billingAddress?.value, shopify.buyerIdentity.customer?.value);
     // On component mount, read the stored payment details
     async function fetchPwtReference() {
       const storedDetails = JSON.parse(await storage.read('payment_details')) || null;
@@ -125,7 +131,9 @@ function Extension() {
         body: JSON.stringify({
           accountNumber: bigData?.accountNumber,
           reference: bigData?.reference,
-          checkoutToken: shopify.checkoutToken.value
+          checkoutToken: shopify.checkoutToken.value, 
+          store,
+          bank
         }),
       });
 
@@ -307,17 +315,17 @@ function Extension() {
           <s-grid-item gridColumn="span 6" padding="small" background="base" borderRadius="base">
             <s-clickable commandFor="bank-name" padding="none small none none" borderRadius="base">
               <s-paragraph type="small">Bank Name</s-paragraph>
-              <s-text type="strong">Providus</s-text>
+              <s-text type="strong">{bigData?.bankName || 'N/A'}</s-text>
             </s-clickable>
-            <s-clipboard-item id="bank-name" text="Providus"></s-clipboard-item>
+            <s-clipboard-item id="bank-name" text={bigData?.bankName || ''}></s-clipboard-item>
           </s-grid-item>
             
           <s-grid-item gridColumn="span 6" padding="small" background="base" borderRadius="base">
             <s-clickable commandFor="bank-cn" padding="none small none none" borderRadius="base">
               <s-paragraph type="small">Account Name</s-paragraph>
-              <s-text type="strong">{'ASHLUXURY FASHION PR'}</s-text>
+              <s-text type="strong">{bigData?.accountName || 'N/A'}</s-text>
             </s-clickable>
-            <s-clipboard-item id="bank-cn" text={'ASHLUXURY FASHION PR'}></s-clipboard-item>
+            <s-clipboard-item id="bank-cn" text={bigData?.accountName || ''}></s-clipboard-item>
           </s-grid-item>
 
           <s-grid-item gridColumn="span 6" padding="small" background="base" borderRadius="base">
@@ -373,61 +381,6 @@ function Extension() {
     );
   }
 
-  function Overlay() {
-    return (
-      <s-modal ref={modalRef} size="large" id="modal-1" heading="Providus Transfer">
-        <s-paragraph>
-          Transfer {currency} {total} to the account below
-        </s-paragraph>
-
-        <s-grid gridTemplateColumns="1fr" gap="base" padding="base none base none">
-            <s-grid-item gridColumn="span 6" padding="small" background="subdued" borderRadius="base">
-              <s-clickable commandFor="bank-name" padding="none small none none" borderRadius="base">
-                <s-paragraph type="small">Bank Name</s-paragraph>
-                <s-text type="strong">Providus</s-text>
-              </s-clickable>
-              <s-clipboard-item id="bank-name" text="Providus"></s-clipboard-item>
-            </s-grid-item>
-            
-            <s-grid-item gridColumn="span 6" padding="small" background="subdued" borderRadius="base">
-              <s-clickable commandFor="bank-van" padding="none small none none" borderRadius="base">
-                <s-paragraph type="small">Account Number</s-paragraph>
-                <s-text type="strong">{bigData?.accountNumber}99232011921</s-text>
-              </s-clickable>
-              <s-clipboard-item id="bank-van" text="9977889339"></s-clipboard-item>
-            </s-grid-item>
-
-            <s-grid-item gridColumn="span 6" padding="small" background="subdued" borderRadius="base">
-              <s-clickable commandFor="bank-name" padding="none small none none" borderRadius="base">
-                <s-paragraph type="small">Amount</s-paragraph>
-                <s-text type="strong">{currency} {total}</s-text>
-              </s-clickable>
-              <s-clipboard-item id="bank-name" text={`${total}`}></s-clipboard-item>
-            </s-grid-item>
-        </s-grid>
-
-        <s-grid gridTemplateColumns="1fr" gap="base">
-          <s-paragraph>
-            This account is for this transaction only and expires in <s-text tone="success">{formatTime(timeLeft)}</s-text>
-          </s-paragraph>
-          <s-button inlineSize="fill">I've sent the money</s-button>
-
-          <s-button
-            variant="primary"
-            command="--hide"
-            commandFor="modal-1"
-            inlineSize="fill"
-          >
-            Cancel Payment
-          </s-button>
-          <s-paragraph>
-            Secured by <s-text type="strong">Providus</s-text>
-          </s-paragraph>
-        </s-grid>
-      </s-modal>
-    );
-  }
-
   function formatTime(seconds) {
     const m = Math.floor(seconds / 60)
       .toString()
@@ -459,7 +412,9 @@ function Extension() {
         body: JSON.stringify({
           accountNumber: bigData?.accountNumber,
           reference: bigData?.reference,
-          checkoutToken: shopify.checkoutToken.value
+          checkoutToken: shopify.checkoutToken.value,
+          store,
+          bank
         })
       });
       
@@ -551,10 +506,13 @@ function Extension() {
         body: JSON.stringify({
           customerName: shopify.buyerIdentity.customer?.value?.lastName || lastName || 'Anonymous',
           customerId: stripGID(shopify.buyerIdentity.customer?.value?.id) || 'Anonymous',
+          email: stripGID(shopify.buyerIdentity.customer?.value?.email) || 'Anonymous',
           amount: shopify.cost.totalAmount.value.amount,
           shippingAmount: shippingAmount,
           currency: shopify.cost.totalAmount.value.currencyCode,
-          checkoutToken: shopify.checkoutToken.value
+          checkoutToken: shopify.checkoutToken.value,
+          store,
+          bank
         })
       });
       
@@ -567,6 +525,8 @@ function Extension() {
       const newBigData = {
         ...bigData,
         accountNumber: data?.data?.account_number,
+        accountName: data?.data?.account_name,
+        bankName: data?.data?.bank_name,
         reference: data?.data?.initiationTranRef,
         shippingAmount: shippingAmount,
         date: data?.data?.date,

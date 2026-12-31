@@ -10,7 +10,6 @@
     "generate": "shopify app generate",
     "deploy": "shopify app deploy"
   },
-  "dependencies": {},
   "trustedDependencies": [
     "@shopify/plugin-cloudflare"
   ],
@@ -18,5 +17,9 @@
   "private": true,
   "workspaces": [
     "extensions/*"
-  ]
+  ],
+  "devDependencies": {
+    "@esbuild/darwin-arm64": "^0.28.1",
+    "esbuild": "^0.28.1"
+  }
 }
